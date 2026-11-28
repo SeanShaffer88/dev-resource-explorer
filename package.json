@@ -13,6 +13,7 @@
     "test": "node --test",
     "test:browser": "playwright test",
     "test:browser:report": "playwright show-report",
+    "search": "node scripts/search.mjs",
     "check": "node scripts/check.mjs",
     "sync": "node scripts/sync-catalog.mjs"
   },

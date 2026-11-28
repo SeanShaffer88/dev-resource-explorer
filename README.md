@@ -30,6 +30,18 @@ npm start
 
 Open the printed local URL, normally `http://127.0.0.1:4173`. Running the site requires **no package installation and no build step**. Browser tests have separate development dependencies. The site itself only requires a modern browser and a static HTTP server. Opening `index.html` with a `file:` URL is unsupported because the browser needs to fetch local JSON and JavaScript modules.
 
+## Search from the command line
+
+    node scripts/search.mjs windows --platform Windows --sort recent --limit 5
+
+This reads the same local catalog and uses the same matching, filtering and
+ordering as the website. It returns one JSON object, including source metadata,
+original research entries, total matches and a next offset when more results
+remain. It does not read browser bookmarks, make network requests, or write
+files. Run with --help for search, filter and paging options. Exit 0 means
+the search completed (including zero matches), 1 means the catalog could not
+be read, and 2 means invalid arguments.
+
 ## Validate
 
 ```sh

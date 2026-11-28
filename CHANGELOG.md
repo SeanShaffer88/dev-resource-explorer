@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Search the same catalog from a terminal or local AI without launching a browser. Results include the original research notes.
+
+## Unreleased
+
 - Add browser regression coverage in Chromium, Firefox, and WebKit, with axe accessibility checks, responsive layouts, keyboard flows, storage/clipboard failures, and real-catalog loading under the Pages subpath.
 - Run browser checks in CI with downloadable reports, screenshots, and traces; keep all testing dependencies out of the deployed site.
 - Improve muted text contrast, match accessible names to visible branding and sharing text, and give named control groups explicit semantics.
