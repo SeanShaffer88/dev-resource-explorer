@@ -2,6 +2,10 @@
 
 Browse and search a catalog of tools, libraries, and resources for software development.
 
+**On this page:** [Start here](#start-here) · [Guide](#help-and-reference)
+
+## Start here
+
 [Open the explorer](https://seanshaffer88.github.io/dev-resource-explorer/). It uses a bundled catalog snapshot; the original catalog link is no longer available.
 
 [Downloads](https://github.com/SeanShaffer88/dev-resource-explorer/releases)
@@ -11,6 +15,11 @@ Browse and search a catalog of tools, libraries, and resources for software deve
 [Open the explorer](https://SeanShaffer88.github.io/dev-resource-explorer/) · [Releases](https://github.com/SeanShaffer88/dev-resource-explorer/releases)
 
 ![The explorer showing its searchable resource collection](docs/explorer.png)
+
+## Help and reference
+
+<details>
+<summary>Usage and troubleshooting</summary>
 
 ## What it does
 
@@ -113,6 +122,15 @@ Research dates and review scopes belong to the original catalog. A snapshot impo
 
 Bookmarks are local to the browser and origin. If storage is blocked, they work only for that visit. There are no analytics, accounts, cookies set by the app, external fonts, or runtime dependencies. GitHub Pages and linked websites apply their own privacy policies. Search terms placed in URLs are visible to anyone you share those URLs with.
 
+## License
+
+MIT, copyright 2026 Sean Shaffer. The catalog’s original MIT notice is preserved in [site/data/CATALOG-LICENSE.txt](site/data/CATALOG-LICENSE.txt). Referenced projects and websites retain their own licenses and terms.
+
+</details>
+
+<details>
+<summary>Build, tests and automation</summary>
+
 ## Project structure
 
 ```text
@@ -128,6 +146,4 @@ playwright.config.js   Browser matrix, local Pages subpath, and reports
 docs/                  Screenshot and validation record
 ```
 
-## License
-
-MIT, copyright 2026 Sean Shaffer. The catalog’s original MIT notice is preserved in [site/data/CATALOG-LICENSE.txt](site/data/CATALOG-LICENSE.txt). Referenced projects and websites retain their own licenses and terms.
+</details>
