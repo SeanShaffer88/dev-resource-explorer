@@ -1,8 +1,14 @@
 # Dev Resource Explorer
 
-**Find your next building block.** A fast, browser-based explorer for Sean Shaffer’s [development resource catalog](https://github.com/SeanShaffer88/useful-dev-resources).
+Browse and search a catalog of tools, libraries, and resources for software development.
 
-[Open the explorer](https://SeanShaffer88.github.io/dev-resource-explorer/) · [Source catalog](https://github.com/SeanShaffer88/useful-dev-resources) · [Releases](https://github.com/SeanShaffer88/dev-resource-explorer/releases)
+[Open the explorer](https://seanshaffer88.github.io/dev-resource-explorer/). It uses a bundled catalog snapshot; the original catalog link is no longer available.
+
+[Downloads](https://github.com/SeanShaffer88/dev-resource-explorer/releases)
+
+**Find your next building block.** A fast, browser-based explorer for the bundled development resource catalog.
+
+[Open the explorer](https://SeanShaffer88.github.io/dev-resource-explorer/) · [Releases](https://github.com/SeanShaffer88/dev-resource-explorer/releases)
 
 ![The explorer showing its searchable resource collection](docs/explorer.png)
 
@@ -16,7 +22,7 @@
 - Switch between featured, alphabetical, and research-date sorting.
 - Use a responsive interface with native controls, keyboard focus indicators, a skip link, and modal detail panels. Press `/` to focus search; Escape closes a dialog.
 
-The initial snapshot contains **664 source entries and 660 distinct resource URLs**, imported on **October 22, 2026** from catalog commit [`e068d788cf3a7deb65cec129186ad9db1e665d2f`](https://github.com/SeanShaffer88/useful-dev-resources/commit/e068d788cf3a7deb65cec129186ad9db1e665d2f). Duplicate URLs appear as one card; their original entries and evidence remain intact. The app computes counts from its data rather than hard-coding them.
+The initial snapshot contains **664 source entries and 660 distinct resource URLs**, imported on **October 22, 2026** from catalog commit `e068d788cf3a7deb65cec129186ad9db1e665d2f`. Duplicate URLs appear as one card; their original entries and evidence remain intact. The app computes counts from its data rather than hard-coding them.
 
 ## Run locally
 
@@ -58,7 +64,9 @@ Node’s built-in test runner checks search, composed filters, duplicate preserv
 
 Playwright exercises user journeys in Chromium, Firefox, and WebKit, including keyboard navigation, saved resources, failed loads, shared searches, and four layout widths. axe checks WCAG A/AA rules through 2.2 in selected states. CI runs these checks on application pushes and pull requests and retains reports for 14 days. See [browser testing and accessibility scope](docs/browser-testing.md) for setup, coverage, failure triage, and the manual checklist. Automated WebKit coverage is not a Safari or real-device test, and automated accessibility checks do not replace screen-reader review.
 
-## Automatic catalog sync
+## Catalog sync setup
+
+The original source repository is no longer available. The explorer can still use its bundled snapshot.
 
 GitHub Actions checks the source catalog every 15 minutes, at minutes 7, 22, 37, and 52 of each hour. It also checks on pushes to `main` and manual runs of **Publish GitHub Pages**. Scheduling runs on GitHub and does not depend on a local computer. GitHub may delay scheduled jobs; the interval is not an exact delivery guarantee.
 
