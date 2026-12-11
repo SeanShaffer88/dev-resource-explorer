@@ -91,7 +91,7 @@ function showDetails(resource) {
     content.append(evidence);
   }
   content.append(node('p', '', 'Research notes describe the original checks, not a current audit. Verify maintenance, licensing, security, and compatibility for your project.'));
-  content.append(externalLink('View the versioned source index ↗', window.catalogSourceUrl, 'detail-source'));
+  content.append(externalLink('Open the bundled catalog (JSON) ↗', './data/resources.json', 'detail-source'));
   $('detail-content').replaceChildren(content); $('detail-dialog').showModal();
 }
 function renderChips() {
@@ -135,9 +135,8 @@ async function init() {
     $('total-resources').textContent = resources.length.toLocaleString(); $('all-count').textContent = resources.length;
     $('total-categories').textContent = categories.length; $('category-count').textContent = categories.length;
     $('snapshot-date').textContent = meta.imported_on; $('snapshot-date').dateTime = meta.imported_on;
-    window.catalogSourceUrl = `https://github.com/SeanShaffer88/useful-dev-resources/blob/${meta.source_commit}/resources.json`;
     const provenance = node('p', 'detail-source', `Snapshot: ${meta.imported_on} · ${raw.length} source entries · ${resources.length} distinct URLs · commit ${meta.source_commit.slice(0, 12)}.`);
-    $('about-provenance').replaceChildren(provenance, externalLink('Source commit ↗', `https://github.com/SeanShaffer88/useful-dev-resources/commit/${meta.source_commit}`, 'detail-source'));
+    $('about-provenance').replaceChildren(provenance, node('p', 'detail-source', `Original source: ${meta.source_repository}`));
     fillSelect('platform', Object.keys(PLATFORM_RULES)); fillSelect('language', Object.keys(LANGUAGE_RULES)); fillSelect('collection', [...new Set(raw.map(e => e.source))].sort());
     render();
   } catch (error) {
