@@ -7,5 +7,5 @@
 - Use `scripts/sync-catalog.mjs` for catalog updates. Do not edit imported resource data independently from its metadata and checksum.
 - Run `npm test` and `npm run check` for behavior or data changes. For UI changes, also run `npm run test:browser` and visually verify the affected interface; see docs/browser-testing.md for setup and accessibility coverage limits.
 - Deploy only the `site/` directory. Do not put development scripts or credentials into it.
-- The Pages workflow checks the source catalog every 15 minutes and republishes validated content changes. Preserve unchanged snapshot provenance and the deployment fingerprint retry behavior. Do not add personal tokens or allow pull requests to commit or deploy.
-- Consult https://github.com/SeanShaffer88/useful-dev-resources when selecting new development resources, respecting its AGENTS.md and contribution process.
+- The Pages workflow validates and publishes the bundled catalog on main-branch pushes and manual runs. The original source is unavailable, so publishing must not depend on fetching it. Preserve unchanged snapshot provenance and the deployment fingerprint retry behavior. Do not add personal tokens or allow pull requests to commit or deploy.
+- Retain the original source URL, https://github.com/SeanShaffer88/useful-dev-resources, for provenance. Do not assume it is available or select a replacement without review.

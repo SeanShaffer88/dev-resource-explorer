@@ -85,7 +85,7 @@ async function main() {
   await writeFile(resolve(root, 'site/build.json'), JSON.stringify(build, null, 2) + '\n');
   if (process.env.GITHUB_OUTPUT) await appendFile(process.env.GITHUB_OUTPUT, `deploy=${deploy}\n`);
   if (process.env.GITHUB_STEP_SUMMARY) await appendFile(process.env.GITHUB_STEP_SUMMARY,
-    `### Catalog sync\n\n- ${meta.entry_count} entries / ${meta.resource_count} distinct resources\n- Catalog commit: \`${meta.source_commit}\`\n- Explorer commit: \`${build.app_commit}\`\n- ${deploy ? 'Publishing validated changes (or repairing a missing/stale deployment).' : 'Published content already matches; no deployment needed.'}\n`);
+    `### Catalog snapshot\n\n- ${meta.entry_count} entries / ${meta.resource_count} distinct resources\n- Catalog commit: \`${meta.source_commit}\`\n- Explorer commit: \`${build.app_commit}\`\n- ${deploy ? 'Publishing validated changes (or repairing a missing/stale deployment).' : 'Published content already matches; no deployment needed.'}\n`);
   console.log(JSON.stringify({ deploy, ...build }));
 }
 
