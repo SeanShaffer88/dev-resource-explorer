@@ -22,6 +22,7 @@
     </nav>
   </header>
   <main>
+    <noscript><p class="noscript">Search and filters need JavaScript. <a href="./data/resources.json" download="resources.json">Download the bundled catalog (JSON)</a>.</p></noscript>
     <section class="hero" aria-labelledby="hero-title">
       <div class="hero-main">
         <p class="eyebrow"><span class="status-dot" aria-hidden="true"></span> A field guide for people who build</p>
@@ -31,7 +32,7 @@
       <div class="catalog-note">
         <span class="note-mark" aria-hidden="true">{ … }</span>
         <p>Less searching.<br>More building.</p>
-        <a href="https://github.com/SeanShaffer88/useful-dev-resources" target="_blank" rel="noopener noreferrer">Curated by Sean Shaffer <span aria-hidden="true">↗</span></a>
+        <span class="curator-credit">Curated by Sean Shaffer</span>
       </div>
       <div class="hero-bottom"><div class="stats" role="group" aria-label="Catalog statistics"><span><strong id="total-resources">—</strong> resources</span><span><strong id="total-categories">—</strong> categories</span><span class="open-label"><span aria-hidden="true">↗</span> Open collection</span></div><span class="snapshot">Catalog snapshot <time id="snapshot-date">loading…</time></span></div>
     </section>
@@ -63,16 +64,15 @@
         <p id="storage-notice" class="notice" hidden>Browser storage is unavailable. Saved resources will last for this visit only.</p>
         <div id="resource-grid" class="resource-grid" aria-busy="true"></div>
         <div id="empty-state" class="empty-state" hidden><span aria-hidden="true">⌕</span><h3 id="empty-title">No resources found</h3><p id="empty-description">Try a broader search or remove a filter.</p><button id="empty-reset" class="primary-button">Reset filters</button></div>
-        <div id="load-error" class="empty-state" hidden><h3>The catalog couldn’t load.</h3><p>Please reload the page, or browse the source catalog on GitHub.</p><a href="https://github.com/SeanShaffer88/useful-dev-resources">Open the source catalog ↗</a></div>
+        <div id="load-error" class="empty-state" hidden><h3>The catalog couldn’t load.</h3><p>Reload the page, or open a saved copy of the catalog.</p><a href="https://raw.githubusercontent.com/SeanShaffer88/dev-resource-explorer/b1707bf50eb1c908be9acfb4c3be5e33e4f677e8/site/data/resources.json">Open the backup catalog (JSON)</a></div>
         <div class="load-more-wrap"><button id="load-more" class="secondary-button" hidden>Load more resources <span aria-hidden="true">↓</span></button><p id="shown-count"></p></div>
         <div class="collection-footer"><span aria-hidden="true">✳</span><p><strong>Good research is a starting point.</strong> These are curated references, not endorsements. Topic tags help discovery; they don’t certify compatibility. Read each resource’s notes before choosing it.</p></div>
       </section>
     </div>
   </main>
-  <footer class="site-footer"><a class="footer-brand" href="./">dev / resources.</a><p>Built for curiosity. Shared for everyone.</p><button id="footer-about" class="text-button">About &amp; data sources</button><a href="https://github.com/SeanShaffer88/useful-dev-resources/blob/main/CONTRIBUTING.md" target="_blank" rel="noopener noreferrer">Suggest a resource <span aria-hidden="true">↗</span></a></footer>
+  <footer class="site-footer"><a class="footer-brand" href="./">dev / resources.</a><p>Built for curiosity. Shared for everyone.</p><button id="footer-about" class="text-button">About &amp; data sources</button></footer>
   <dialog id="detail-dialog" aria-labelledby="detail-title"><div class="dialog-top"><span class="eyebrow">RESOURCE NOTES</span><button class="close-dialog" aria-label="Close resource details">×</button></div><div id="detail-content"></div></dialog>
-  <dialog id="about-dialog" aria-labelledby="about-title"><div class="dialog-top"><span class="eyebrow">ABOUT THE COLLECTION</span><button class="close-dialog" aria-label="Close about dialog">×</button></div><h2 id="about-title">A useful place to start.</h2><p>Dev Resource Explorer makes Sean Shaffer’s open development resource catalog easier to browse. It brings together general software, Windows development, and Android APK research.</p><p>Resources with the same URL appear as one card. Their original catalog entries, categories, research dates, and caveats remain available in the details.</p><h3>Understand the evidence</h3><p>A catalog snapshot date says when this copy was imported. A research date belongs to the original entry. Neither guarantees current maintenance, security, licensing, or platform support. Platform and language topics are inferred from catalog text, not validated compatibility claims.</p><h3>Your saved resources stay here</h3><p>Bookmarks are saved in this browser. There are no accounts, tracking scripts, or external fonts. Shared search links include filters, but never your bookmarks. GitHub provides hosting and applies its own service policies.</p><div id="about-provenance"></div><p><a href="https://github.com/SeanShaffer88/useful-dev-resources" target="_blank" rel="noopener noreferrer">Browse the source catalog ↗</a></p></dialog>
+  <dialog id="about-dialog" aria-labelledby="about-title"><div class="dialog-top"><span class="eyebrow">ABOUT THE COLLECTION</span><button class="close-dialog" aria-label="Close about dialog">×</button></div><h2 id="about-title">A useful place to start.</h2><p>This is a fixed snapshot of Sean Shaffer’s development resource catalog. The original source is unavailable. The explorer does not check it for updates.</p><p>Resources with the same URL appear as one card. Their original catalog entries, categories, research dates, and caveats remain available in the details.</p><h3>Understand the evidence</h3><p>A catalog snapshot date says when this copy was imported. A research date belongs to the original entry. Neither guarantees current maintenance, security, licensing, or platform support. Platform and language topics are inferred from catalog text, not validated compatibility claims.</p><h3>Your saved resources stay here</h3><p>Bookmarks are saved in this browser. There are no accounts, tracking scripts, or external fonts. Shared search links include filters, but never your bookmarks. GitHub provides hosting and applies its own service policies.</p><div id="about-provenance"></div><p><a href="./data/resources.json" download="resources.json">Download the bundled catalog (JSON)</a></p></dialog>
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
-  <noscript><p class="noscript">This explorer uses JavaScript for search and filters. You can <a href="https://github.com/SeanShaffer88/useful-dev-resources">browse the complete catalog on GitHub</a> without it.</p></noscript>
 </body>
 </html>

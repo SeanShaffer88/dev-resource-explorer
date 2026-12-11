@@ -14,6 +14,7 @@ export const catalog = [
   ...Array.from({ length: 27 }, (_, i) => entry(`Tool ${String(i + 1).padStart(2, '0')}`, `https://example.org/tool-${i + 1}`, 'Utilities', 'General utilities for developer workflows.')),
 ];
 export const metadata = {
+  source_repository: 'https://github.com/SeanShaffer88/useful-dev-resources',
   source_commit: 'a'.repeat(40), imported_on: '2026-10-22', entry_count: 32,
   resource_count: 31, category_count: 5,
 };
