@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "imported_on": "2026-11-10",
+  "source_commit": "4ccc49a79832f2ac12b2cd558299800694272db6",
+  "previous_imported_on": null,
+  "previous_source_commit": null,
+  "first_snapshot": true,
+  "added": [],
+  "removed": [],
+  "changed": [],
+  "totals": {
+    "added": 0,
+    "removed": 0,
+    "changed": 0
+  }
+}

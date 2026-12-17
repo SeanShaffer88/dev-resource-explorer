@@ -26,7 +26,10 @@ Browse and search a catalog of tools, libraries, and resources for software deve
 - Search names, categories, and descriptions, including quoted phrases.
 - Browse 75 categories and filter by collection, platform topic, and language topic.
 - Save useful resources in this browser and return to them later.
+- Export saved resources to a JSON file and import them in another browser. The import previews what will change and merges without duplicates.
 - Share a link with the current search and filters. Bookmarks are never included.
+- Copy a direct link to one resource from its details, and report a broken link or wrong note to the source catalog from the same place.
+- Open Recent changes to see what the last catalog import added, changed, or removed. The About dialog labels the import date, the source commit, and the original research dates, and links to the publish workflow.
 - Open original links and inspect the full research notes for each catalog entry.
 - Switch between featured, alphabetical, and research-date sorting.
 - Use a responsive interface with native controls, keyboard focus indicators, a skip link, and modal detail panels. Press `/` to focus search; Escape closes a dialog.
@@ -123,7 +126,8 @@ MIT, copyright 2026 Sean Shaffer. The catalog’s original MIT notice is preserv
 site/                  Deployable static website
   app.js               UI rendering, dialogs, local bookmarks, and URL state
   catalog.js           Pure catalog normalization, search, and filtering
-  data/                Exact source snapshot, provenance, and catalog license
+  exchange.js          Pure saved-resource exchange, resource links, reports, snapshot diffs, and sync status
+  data/                Exact source snapshot, provenance, catalog license, and change summary
 scripts/               Local server, import, and validation commands
 test/                  Node built-in test suite
 e2e/                   Playwright journeys and axe accessibility checks

@@ -144,7 +144,10 @@ test.describe('User journeys with a deterministic catalog', () => {
     await expect(aboutDialog.getByText(/fixed snapshot/)).toBeVisible();
     await expect(aboutDialog.getByText(`Original source: ${metadata.source_repository}`, { exact: true })).toBeVisible();
     await expect(aboutDialog.getByRole('link', { name: 'Download the bundled catalog (JSON)' })).toHaveAttribute('href', './data/resources.json');
-    await expect(page.locator('a[href*="github.com/SeanShaffer88/useful-dev-resources"]')).toHaveCount(0);
+    // Provenance stays plain text in the About dialog. Links to the source
+    // repository exist only where a feature needs them: the sync-status
+    // source-commit link and the detail dialog's report action (issues #12/#13).
+    await expect(aboutDialog.locator('#about-provenance a')).toHaveCount(0);
     await audit(page, testInfo, 'about-dialog');
     await page.keyboard.press('Escape'); await expect(about).toBeFocused();
   });
@@ -191,6 +194,123 @@ test.describe('User journeys with a deterministic catalog', () => {
       await audit(page, testInfo, `narrow-dialog-${width}`);
     });
   }
+});
+
+test.describe('Issues 9-13 batch', () => {
+  test.beforeEach(async ({ page }) => {
+    await mockCatalog(page);
+    await page.route('**/data/changes.json', route => route.fulfill({ json: {
+      schema: 1, imported_on: '2026-10-22', source_commit: metadata.source_commit,
+      previous_imported_on: null, previous_source_commit: null, first_snapshot: true,
+      added: [], removed: [], changed: [], totals: { added: 0, removed: 0, changed: 0 },
+    } }));
+  });
+
+  test('opens a resource from a shared link, closes cleanly, and reports unknown resources', async ({ page }) => {
+    await page.goto('./?resource=https%3A%2F%2Fsqlite.org%2F'); await ready(page);
+    const dialog = page.getByRole('dialog', { name: 'SQLite', exact: true });
+    await expect(dialog).toBeVisible();
+    await page.keyboard.press('Escape'); await expect(dialog).toBeHidden();
+    await expect(page).not.toHaveURL(/resource=/);
+    await page.goto('./?resource=https%3A%2F%2Fexample.org%2Fremoved'); await ready(page);
+    await expect(page.locator('#resource-notice')).toContainText('does not match a resource');
+    await expect(page.getByRole('article').first()).toBeVisible();
+  });
+
+  test('copies a resource link that reopens the same details with search context', async ({ page }) => {
+    await page.addInitScript(() => Object.defineProperty(navigator, 'clipboard', { value: { async writeText(text) { window.copiedLink = text; } } }));
+    await page.goto('./?q=SQLite'); await ready(page);
+    await page.getByRole('button', { name: 'View notes for SQLite', exact: true }).click();
+    await page.getByRole('button', { name: 'Copy resource link' }).click();
+    await expect(page.locator('#toast')).toHaveText('Resource link copied');
+    const copied = new URL(await page.evaluate(() => window.copiedLink));
+    expect(copied.pathname).toBe('/dev-resource-explorer/');
+    expect(copied.searchParams.get('resource')).toBe('https://sqlite.org/');
+    expect(copied.searchParams.get('q')).toBe('SQLite');
+    expect(copied.searchParams.has('saved')).toBe(false);
+    await page.keyboard.press('Escape');
+    await page.goto(copied.href); await ready(page);
+    await expect(page.getByRole('dialog', { name: 'SQLite', exact: true })).toBeVisible();
+    await page.goBack(); await expect(page.getByRole('dialog', { name: 'SQLite', exact: true })).toBeHidden();
+  });
+
+  test('exports saved resources and imports them back with a preview', async ({ page }) => {
+    await page.goto('./'); await ready(page);
+    await page.getByRole('button', { name: 'Save SQLite', exact: true }).click();
+    const downloadPromise = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Export saved' }).click();
+    const download = await downloadPromise;
+    expect(download.suggestedFilename()).toBe('dev-resource-explorer-saved.json');
+    const { readFileSync } = await import('node:fs');
+    const exported = JSON.parse(readFileSync(await download.path(), 'utf8'));
+    expect(exported.format).toBe('dev-resource-explorer-saved');
+    expect(exported.resources).toEqual(['https://sqlite.org/']);
+    await page.getByRole('button', { name: 'Unsave SQLite', exact: true }).click();
+    await page.getByRole('button', { name: /^Saved resources/ }).click();
+    await expect(page.getByRole('article')).toHaveCount(0);
+    const chooserPromise = page.waitForEvent('filechooser');
+    await page.getByRole('button', { name: 'Import saved' }).click();
+    const chooser = await chooserPromise;
+    const { writeFileSync, mkdtempSync } = await import('node:fs');
+    const { join } = await import('node:path'); const { tmpdir } = await import('node:os');
+    const file = join(mkdtempSync(join(tmpdir(), 'dre-import-')), 'saved.json');
+    writeFileSync(file, JSON.stringify({ format: 'dev-resource-explorer-saved', version: 1, resources: ['https://sqlite.org/', 'https://example.org/beta', 'https://example.org/gone'] }));
+    await chooser.setFiles(file);
+    const dialog = page.getByRole('dialog', { name: 'Review this import.' });
+    await expect(dialog).toBeVisible();
+    await expect(dialog).toContainText('2 new, 0 already saved, 1 not in this catalog');
+    await expect(dialog).toContainText('https://example.org/gone');
+    await dialog.getByRole('button', { name: 'Import saved resources' }).click();
+    await expect(page.locator('#toast')).toContainText('Import complete: 2 added');
+    await expect(page.getByRole('article')).toHaveCount(2);
+  });
+
+  test('rejects a malformed import without changing saved resources', async ({ page }) => {
+    await page.goto('./'); await ready(page);
+    await page.getByRole('button', { name: 'Save SQLite', exact: true }).click();
+    const chooserPromise = page.waitForEvent('filechooser');
+    await page.getByRole('button', { name: 'Import saved' }).click();
+    const chooser = await chooserPromise;
+    const { writeFileSync, mkdtempSync } = await import('node:fs');
+    const { join } = await import('node:path'); const { tmpdir } = await import('node:os');
+    const file = join(mkdtempSync(join(tmpdir(), 'dre-import-')), 'bad.json');
+    writeFileSync(file, '{"format":"dev-resource-explorer-saved","version":1,"resources":["javascript:alert(1)"]}');
+    await chooser.setFiles(file);
+    const dialog = page.getByRole('dialog', { name: 'Review this import.' });
+    await expect(dialog).toContainText('Your saved resources were not changed.');
+    await expect(dialog.getByRole('button', { name: 'Import saved resources' })).toBeHidden();
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: /^Saved resources/ }).click();
+    await expect(page.getByRole('article')).toHaveCount(1);
+  });
+
+  test('shows the first-snapshot state, sync status, and a prefilled report link', async ({ page }, testInfo) => {
+    await page.goto('./'); await ready(page);
+    await page.getByRole('button', { name: 'Recent changes' }).click();
+    const changes = page.getByRole('dialog', { name: 'What changed in the catalog.' });
+    await expect(changes).toBeVisible();
+    await expect(changes).toContainText('first tracked snapshot');
+    await expect(changes).toContainText('not a fresh resource audit');
+    await audit(page, testInfo, 'recent-changes');
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: 'About the catalog', exact: true }).click();
+    const about = page.getByRole('dialog', { name: 'A useful place to start.' });
+    await expect(about).toContainText('Snapshot imported on: 2026-10-22');
+    await expect(about).toContainText('Workflow health on this page: not available');
+    await expect(about).toContainText('Unchanged data keeps its original import date');
+    await expect(about.getByRole('link', { name: 'Publish GitHub Pages workflow' })).toHaveAttribute('href', /actions\/workflows\/pages\.yml$/);
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: 'View notes for SQLite', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: 'SQLite', exact: true });
+    const report = dialog.getByRole('link', { name: /Report a problem with SQLite/ });
+    const href = await report.getAttribute('href');
+    const url = new URL(href);
+    expect(url.origin + url.pathname).toBe('https://github.com/SeanShaffer88/useful-dev-resources/issues/new');
+    expect(url.searchParams.get('body')).toContain('Canonical URL: https://sqlite.org/');
+    expect(url.searchParams.get('body')).toContain(`Snapshot commit: ${metadata.source_commit}`);
+    await expect(dialog).toContainText('Corrections go to the source catalog');
+    await audit(page, testInfo, 'report-dialog');
+  });
 });
 
 test.describe('Without JavaScript', () => {

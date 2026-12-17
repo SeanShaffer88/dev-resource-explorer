@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { resolve, dirname } from 'node:path';
 import { createHash } from 'node:crypto';
 import { validateCatalog, prepareCatalog, categoryCounts } from '../site/catalog.js';
+import { diffSnapshots, buildChangeSummary } from '../site/exchange.js';
 
 const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const sourceRepository = 'https://github.com/SeanShaffer88/useful-dev-resources';
@@ -62,6 +63,8 @@ export async function syncCatalog({ root = projectRoot, source, ref = '', date, 
     ['resources.json', 'CATALOG-LICENSE.txt', 'meta.json'].map(path => readOptional(resolve(dataDirectory, path)))
   );
   const oldMeta = oldMetadataBytes ? JSON.parse(oldMetadataBytes.toString('utf8')) : null;
+  let oldEntries = null;
+  if (oldBytes) { try { oldEntries = validateCatalog(JSON.parse(oldBytes.toString('utf8').replace(/^\uFEFF/, ''))); } catch { oldEntries = null; } }
   const counts = { entry_count: entries.length, resource_count: resources.length, category_count: categoryCounts(resources).length };
   const validOldMetadata = oldMeta && oldMeta.source_repository === sourceRepository &&
     /^[a-f0-9]{40}$/.test(oldMeta.source_commit) && /^\d{4}-\d{2}-\d{2}$/.test(oldMeta.imported_on) &&
@@ -70,13 +73,20 @@ export async function syncCatalog({ root = projectRoot, source, ref = '', date, 
     // A documentation-only upstream commit or a new check date is not a data update.
     return { changed: false, checked_commit: commit, meta: oldMeta };
   }
+  if (oldBytes && oldEntries && oldMeta && oldMeta.source_repository === sourceRepository &&
+      diffSnapshots(oldEntries, entries).changedTotal === 0) {
+    // Order-only differences are not content changes. Keep the existing
+    // snapshot, its import date, and its change summary untouched.
+    return { changed: false, checked_commit: commit, meta: oldMeta };
+  }
   const meta = {
     source_repository: sourceRepository, source_commit: commit,
     imported_on: importedOn, ...counts, sha256: hash,
     evidence: 'Catalog import only. Original research dates and review scopes are preserved; this is not a fresh audit of linked resources.'
   };
   await mkdir(dataDirectory, { recursive: true });
-  const files = { 'resources.json': bytes, 'CATALOG-LICENSE.txt': license, 'meta.json': JSON.stringify(meta, null, 2) + '\n' };
+  const summary = buildChangeSummary({ previousMeta: oldMeta, nextMeta: meta, previousEntries: oldEntries, nextEntries: entries });
+  const files = { 'resources.json': bytes, 'CATALOG-LICENSE.txt': license, 'meta.json': JSON.stringify(meta, null, 2) + '\n', 'changes.json': JSON.stringify(summary, null, 2) + '\n' };
   for (const [name, content] of Object.entries(files)) await writeFile(resolve(dataDirectory, `${name}.tmp`), content);
   for (const name of Object.keys(files)) await rename(resolve(dataDirectory, `${name}.tmp`), resolve(dataDirectory, name));
   return { changed: true, checked_commit: commit, meta };
