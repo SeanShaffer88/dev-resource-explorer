@@ -61,6 +61,30 @@ test('a new catalog entry creates one new snapshot with accurate counts and sour
   assert.equal((await syncCatalog({ source, root, date: '2026-10-24' })).changed, false);
 }));
 
+test('imports publish a change summary and reorder-only updates change nothing', async () => fixture(async ({ source, root, commit }) => {
+  await syncCatalog({ source, root, date: '2026-10-22' });
+  const firstSummary = JSON.parse(await readFile(join(root, 'site/data/changes.json'), 'utf8'));
+  assert.equal(firstSummary.first_snapshot, true);
+  const second = { ...entry, name: 'Another', url: 'https://example.com/another', category: 'Another category' };
+  await writeFile(join(source, 'resources.json'), JSON.stringify([entry, second]));
+  commit();
+  const result = await syncCatalog({ source, root, date: '2026-10-23' });
+  assert.equal(result.changed, true);
+  const summary = JSON.parse(await readFile(join(root, 'site/data/changes.json'), 'utf8'));
+  assert.equal(summary.first_snapshot, false);
+  assert.equal(summary.totals.added, 1);
+  assert.deepEqual(summary.added, [{ url: 'https://example.com/another', name: 'Another' }]);
+  assert.equal(summary.previous_imported_on, '2026-10-22');
+  const metaBefore = await readFile(join(root, 'site/data/meta.json'));
+  const changesBefore = await readFile(join(root, 'site/data/changes.json'));
+  await writeFile(join(source, 'resources.json'), JSON.stringify([second, entry]));
+  commit();
+  const reordered = await syncCatalog({ source, root, date: '2026-10-24' });
+  assert.equal(reordered.changed, false);
+  assert.deepEqual(await readFile(join(root, 'site/data/meta.json')), metaBefore);
+  assert.deepEqual(await readFile(join(root, 'site/data/changes.json')), changesBefore);
+}));
+
 test('invalid catalog and license changes leave the previous snapshot untouched', async () => fixture(async ({ source, root, commit }) => {
   await syncCatalog({ source, root });
   const files = ['resources.json', 'meta.json', 'CATALOG-LICENSE.txt'];

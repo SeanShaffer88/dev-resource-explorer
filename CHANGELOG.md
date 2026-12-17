@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Export saved resources to a versioned JSON file and import the file in another browser. The import shows a preview first, merges without duplicates, and names the resources that this catalog does not contain.
+- Copy a direct link to one resource from its details. The link uses the resource URL, so it survives catalog reordering. An unknown resource link shows a plain message and keeps browsing open.
+- Report a broken link or a wrong note from the resource details. The report opens a prefilled draft in the source catalog. A copyable text version serves visitors who cannot use the form.
+- See recent catalog changes in a new view. The sync writes a bounded change summary only when resource content changes. Order-only updates change nothing.
+- Read the catalog sync status in the About dialog. It labels the import date, the source commit, and the original research dates. It links to the publish workflow and states plainly that this page holds no workflow health value.
 - Search the same catalog from a terminal or local AI without launching a browser. Results include the original research notes.
 
 ## Unreleased

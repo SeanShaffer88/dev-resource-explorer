@@ -1,15 +1,27 @@
 import { prepareCatalog, categoryCounts, filterResources, DEFAULT_STATE, readState, writeState, readSaved, PLATFORM_RULES, LANGUAGE_RULES } from './catalog.js';
+import { MAX_IMPORT_BYTES, parseSavedImport, mergeSaved, serializeSavedExport, resourceParam, buildResourceUrl, buildReportUrl, reportText, commitUrl, syncStatus } from './exchange.js';
 
 const $ = id => document.getElementById(id);
 const PAGE_SIZE = 24;
 let state = readState(location.search), resources = [], categories = [], saved = new Set(), limit = PAGE_SIZE;
 let storageAvailable = true, searchTimer, toastTimer;
+let catalogMeta = null, catalogEntries = [], changeSummary = null, pendingImport = null;
+let detailPushed = false, closingFromHistory = false;
 const labels = { general: 'General development', windows: 'Windows development', android: 'Android APK' };
 const labelFor = source => labels[source] || source.replaceAll('-', ' ');
 const node = (tag, className, text) => { const el = document.createElement(tag); if (className) el.className = className; if (text !== undefined) el.textContent = text; return el; };
 const externalLink = (text, url, className) => { const link = node('a', className, text); link.href = url; link.target = '_blank'; link.rel = 'noopener noreferrer'; return link; };
 function showToast(message) { clearTimeout(toastTimer); $('toast').textContent = message; $('toast').hidden = false; toastTimer = setTimeout(() => { $('toast').hidden = true; }, 3500); }
 function syncUrl() { const query = writeState(state); history.replaceState(null, '', location.pathname + (query ? `?${query}` : '') + location.hash); }
+function persistSaved() {
+  try { localStorage.setItem('dev-resource-explorer:saved:v1', JSON.stringify([...saved])); } catch { storageAvailable = false; }
+  $('storage-notice').hidden = storageAvailable;
+  $('saved-count').textContent = saved.size;
+}
+async function copyText(text, doneMessage, promptLabel) {
+  try { await navigator.clipboard.writeText(text); showToast(doneMessage); }
+  catch { window.prompt(promptLabel, text); }
+}
 function fillSelect(id, values) { for (const value of values) { const option = node('option', '', id === 'collection' ? labelFor(value) : value); option.value = value; $(id).append(option); } }
 function reflectControls() {
   $('search').value = state.q;
@@ -47,9 +59,7 @@ function bookmarkButton(resource) {
   button.addEventListener('click', () => {
     const removing = saved.has(resource.id);
     if (removing) saved.delete(resource.id); else saved.add(resource.id);
-    try { localStorage.setItem('dev-resource-explorer:saved:v1', JSON.stringify([...saved])); } catch { storageAvailable = false; }
-    $('storage-notice').hidden = storageAvailable;
-    $('saved-count').textContent = saved.size;
+    persistSaved();
     for (const el of document.querySelectorAll('.save-button')) if (el.dataset.resource === resource.id) setBookmarkLabel(el, resource);
     if (state.saved) { const focusIndex = [...$('resource-grid').children].indexOf(button.closest('article')); render(); const next = $('resource-grid').children[Math.max(0, focusIndex)] || $('resource-grid').lastElementChild; (next?.querySelector('.save-button') || $('empty-reset')).focus(); }
     showToast(removing ? `${resource.name} removed from saved resources` : `${resource.name} saved in this browser`);
@@ -76,11 +86,23 @@ function makeCard(resource) {
   article.append(top, title, node('p', 'resource-domain', domain), node('p', 'resource-description', resource.description), category, bottom);
   return article;
 }
-function showDetails(resource) {
+function showDetails(resource, { push = true } = {}) {
   const content = document.createDocumentFragment();
   const title = node('h2', '', resource.name); title.id = 'detail-title';
   content.append(title, node('p', '', resource.description));
   const actions = node('div', 'detail-actions'); actions.append(externalLink('Open resource ↗', resource.url, 'primary-button'), bookmarkButton(resource)); content.append(actions);
+  const shareActions = node('div', 'detail-actions');
+  const copyLink = node('button', 'secondary-button', 'Copy resource link');
+  copyLink.addEventListener('click', () => {
+    const url = buildResourceUrl(`${location.origin}${location.pathname}`, writeState(state, { share: true }), resource.url);
+    copyText(url, 'Resource link copied', 'Copy this resource link:');
+  });
+  const report = externalLink('Report a problem ↗', buildReportUrl(resource, catalogMeta), 'secondary-button');
+  report.setAttribute('aria-label', `Report a problem with ${resource.name} in the source catalog (opens in a new tab)`);
+  const copyReport = node('button', 'secondary-button', 'Copy report text');
+  copyReport.addEventListener('click', () => copyText(reportText(resource, catalogMeta), 'Report text copied', 'Copy this report text:'));
+  shareActions.append(copyLink, report, copyReport); content.append(shareActions);
+  content.append(node('p', 'detail-source', 'Corrections go to the source catalog. They reach this explorer through its catalog sync. Nothing about your saved resources or search is included in a report.'));
   const topics = [...resource.platforms, ...resource.languages];
   if (topics.length) content.append(node('p', 'detail-topics', `Discovery topics: ${topics.join(' · ')}. Inferred from the catalog text; not a compatibility guarantee.`));
   content.append(node('h3', '', `Original catalog notes (${resource.entries.length})`));
@@ -92,7 +114,103 @@ function showDetails(resource) {
   }
   content.append(node('p', '', 'Research notes describe the original checks, not a current audit. Verify maintenance, licensing, security, and compatibility for your project.'));
   content.append(externalLink('Open the bundled catalog (JSON) ↗', './data/resources.json', 'detail-source'));
-  $('detail-content').replaceChildren(content); $('detail-dialog').showModal();
+  $('detail-content').replaceChildren(content);
+  if (!$('detail-dialog').open) $('detail-dialog').showModal();
+  if (push && resourceParam(location.search) !== resource.url) {
+    detailPushed = true;
+    history.pushState(null, '', buildResourceUrl(location.pathname, writeState(state, { share: true }), resource.url));
+  }
+}
+function openLinkedResource() {
+  const url = resourceParam(location.search);
+  $('resource-notice').hidden = !url;
+  if (!url) return;
+  const resource = resources.find(r => r.id === url);
+  if (resource) { showDetails(resource, { push: false }); return; }
+  $('resource-notice').textContent = 'That resource link does not match a resource in this catalog snapshot. It may have been removed or renamed. Browse the full collection to find an alternative.';
+  showToast('Resource not found in this catalog snapshot.');
+}
+function renderSyncStatus() {
+  const status = syncStatus(catalogMeta, catalogEntries);
+  const box = $('sync-status'); box.replaceChildren();
+  const line = (label, value) => { const p = node('p', '', `${label}: `); p.append(value); box.append(p); };
+  if (status.importedOn) line('Snapshot imported on', node('span', '', `${status.importedOn}. An import copies the catalog. It is not a fresh audit of the resources.`));
+  if (status.sourceCommitUrl) { const link = externalLink(status.sourceCommit.slice(0, 12), status.sourceCommitUrl); line('Source commit', link); }
+  if (status.researchFrom) line('Original research dates', node('span', '', `${status.researchFrom} to ${status.researchTo}. These dates belong to the original catalog entries.`));
+  const workflow = externalLink('Publish GitHub Pages workflow', status.workflowUrl);
+  line('Workflow status (maintainers)', workflow);
+  box.append(node('p', '', 'Workflow health on this page: not available. This page holds no workflow evidence, and an old snapshot date alone does not show a failed sync. Use the workflow link to inspect runs or start a manual run.'));
+  box.append(node('p', '', 'Unchanged data keeps its original import date. A new import date appears only when the catalog content changes.'));
+}
+function renderChanges() {
+  const box = $('changes-content'); box.replaceChildren();
+  if (!changeSummary) { box.append(node('p', '', 'Change history is unavailable for this snapshot.')); return; }
+  const status = syncStatus(catalogMeta, catalogEntries);
+  if (status.researchFrom) box.append(node('p', '', `Original research dates in this catalog run from ${status.researchFrom} to ${status.researchTo}. An import is not a fresh resource audit.`));
+  if (changeSummary.first_snapshot) {
+    box.append(node('p', '', 'This is the first tracked snapshot. No earlier snapshot exists to compare, so no changes are listed.'));
+  } else {
+    box.append(node('p', '', `Catalog change imported on ${changeSummary.imported_on}. The previous snapshot was imported on ${changeSummary.previous_imported_on || 'an unknown date'}.`));
+    const listFor = (label, items, openable) => {
+      if (!items.length) return;
+      box.append(node('h3', '', `${label} (${items.length}${changeSummary.truncated ? ' shown' : ''})`));
+      const list = node('ul', 'change-list');
+      for (const item of items) {
+        const li = node('li');
+        if (openable) {
+          const resource = resources.find(r => r.id === item.url);
+          const button = node('button', 'text-button', item.name); button.addEventListener('click', () => { $('changes-dialog').close(); if (resource) showDetails(resource); });
+          li.append(button);
+        } else li.append(node('span', '', item.name));
+        li.append(node('span', 'detail-source', ` ${item.url}`)); list.append(li);
+      }
+      box.append(list);
+    };
+    const totals = changeSummary.totals || { added: changeSummary.added.length, removed: changeSummary.removed.length, changed: changeSummary.changed.length };
+    box.append(node('p', '', `Totals for this change: ${totals.added} added, ${totals.changed} changed, ${totals.removed} removed.`));
+    listFor('Added', changeSummary.added, true);
+    listFor('Changed', changeSummary.changed, true);
+    listFor('Removed', changeSummary.removed, false);
+    if (!totals.added && !totals.changed && !totals.removed) box.append(node('p', '', 'No resource content changed in this import.'));
+  }
+  const commits = node('p', 'detail-source');
+  const current = commitUrl(changeSummary.source_commit), previous = commitUrl(changeSummary.previous_source_commit);
+  commits.append(document.createTextNode('Snapshots: '));
+  if (current) commits.append(externalLink('current source commit', current));
+  if (previous) { commits.append(document.createTextNode(' · ')); commits.append(externalLink('previous source commit', previous)); }
+  box.append(commits);
+}
+function exportSaved() {
+  if (!saved.size) { showToast('No saved resources to export yet.'); return; }
+  const text = serializeSavedExport(saved, new Date().toISOString().slice(0, 10));
+  const link = node('a'); link.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+  link.download = 'dev-resource-explorer-saved.json'; link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 5000);
+  showToast('Saved resources exported. The file stays on your device.');
+}
+async function importFile(file) {
+  const box = $('import-content'); box.replaceChildren();
+  $('import-confirm').hidden = false;
+  try {
+    if (file.size > MAX_IMPORT_BYTES) throw new Error('Import file is too large. The limit is 1 MB.');
+    const parsed = parseSavedImport(await file.text(), new Set(resources.map(r => r.id)));
+    pendingImport = mergeSaved(saved, parsed);
+    const preview = pendingImport.preview;
+    box.append(node('p', '', `This file lists ${preview.total} resource${preview.total === 1 ? '' : 's'}: ${preview.add.length} new, ${preview.alreadySaved.length} already saved, ${preview.unknown.length} not in this catalog.`));
+    if (preview.duplicates) box.append(node('p', '', `${preview.duplicates} duplicate entr${preview.duplicates === 1 ? 'y was' : 'ies were'} listed more than once and will be merged.`));
+    if (preview.unknown.length) {
+      box.append(node('h3', '', 'Not in this catalog (skipped)'));
+      const list = node('ul', 'change-list');
+      for (const url of preview.unknown.slice(0, 20)) list.append(node('li', 'detail-source', url));
+      box.append(list);
+      if (preview.unknown.length > 20) box.append(node('p', '', `And ${preview.unknown.length - 20} more.`));
+    }
+    if (!preview.add.length) box.append(node('p', '', 'Nothing new to import. Your saved resources stay as they are.'));
+  } catch (error) {
+    pendingImport = null; $('import-confirm').hidden = true;
+    box.append(node('p', '', `Import stopped: ${error.message} Your saved resources were not changed.`));
+  }
+  $('import-dialog').showModal();
 }
 function renderChips() {
   const fragment = document.createDocumentFragment();
@@ -129,6 +247,8 @@ async function init() {
     const responses = await Promise.all([fetch('./data/resources.json'), fetch('./data/meta.json')]);
     if (responses.some(r => !r.ok)) throw new Error('Unable to fetch the catalog');
     const [raw, meta] = await Promise.all(responses.map(r => r.json()));
+    catalogMeta = meta; catalogEntries = raw;
+    try { const changesResponse = await fetch('./data/changes.json'); if (changesResponse.ok) changeSummary = await changesResponse.json(); } catch { changeSummary = null; }
     resources = prepareCatalog(raw); categories = categoryCounts(resources);
     try { const stored = readSaved(localStorage, new Set(resources.map(r => r.id))); saved = stored.ids; storageAvailable = stored.available; } catch { storageAvailable = false; }
     $('storage-notice').hidden = storageAvailable;
@@ -138,7 +258,9 @@ async function init() {
     const provenance = node('p', 'detail-source', `Snapshot: ${meta.imported_on} · ${raw.length} source entries · ${resources.length} distinct URLs · commit ${meta.source_commit.slice(0, 12)}.`);
     $('about-provenance').replaceChildren(provenance, node('p', 'detail-source', `Original source: ${meta.source_repository}`));
     fillSelect('platform', Object.keys(PLATFORM_RULES)); fillSelect('language', Object.keys(LANGUAGE_RULES)); fillSelect('collection', [...new Set(raw.map(e => e.source))].sort());
+    renderSyncStatus();
     render();
+    openLinkedResource();
   } catch (error) {
     console.error('Catalog load failed:', error.message); $('load-error').hidden = false;
     $('result-count').textContent = 'Catalog unavailable'; $('resource-grid').setAttribute('aria-busy', 'false');
@@ -174,7 +296,34 @@ for (const dialog of document.querySelectorAll('dialog')) {
   dialog.addEventListener('click', event => { if (event.target === dialog) { const rect = dialog.getBoundingClientRect(); if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) dialog.close(); } });
 }
 document.addEventListener('keydown', event => { if (event.key === '/' && !event.ctrlKey && !event.metaKey && !event.altKey && !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName) && !document.querySelector('dialog[open]')) { event.preventDefault(); $('search').focus(); } });
-window.addEventListener('popstate', () => { state = readState(location.search); limit = PAGE_SIZE; render(); });
+window.addEventListener('popstate', () => {
+  const next = readState(location.search);
+  const sameState = JSON.stringify(next) === JSON.stringify(state);
+  state = next;
+  if (!sameState) { limit = PAGE_SIZE; render(); }
+  const url = resourceParam(location.search);
+  if (url) openLinkedResource();
+  else if ($('detail-dialog').open) { closingFromHistory = true; $('detail-dialog').close(); }
+  else $('resource-notice').hidden = true;
+});
+$('detail-dialog').addEventListener('close', () => {
+  if (closingFromHistory) { closingFromHistory = false; detailPushed = false; return; }
+  if (!resourceParam(location.search)) return;
+  if (detailPushed) { detailPushed = false; history.back(); }
+  else history.replaceState(null, '', location.pathname + (writeState(state, { share: true }) ? `?${writeState(state, { share: true })}` : ''));
+});
+$('export-saved').addEventListener('click', exportSaved);
+$('import-saved').addEventListener('click', () => $('import-file').click());
+$('import-file').addEventListener('change', () => { const file = $('import-file').files[0]; $('import-file').value = ''; if (file) importFile(file); });
+$('import-cancel').addEventListener('click', () => { pendingImport = null; $('import-dialog').close(); });
+$('import-confirm').addEventListener('click', () => {
+  if (!pendingImport) return;
+  const preview = pendingImport.preview;
+  saved = pendingImport.saved; pendingImport = null;
+  persistSaved(); render(); $('import-dialog').close();
+  showToast(`Import complete: ${preview.add.length} added, ${preview.alreadySaved.length} already saved, ${preview.unknown.length} not in this catalog.`);
+});
+$('changes-button').addEventListener('click', () => { renderChanges(); $('changes-dialog').showModal(); });
 $('share-button').addEventListener('click', async () => {
   const query = writeState(state, { share: true }); const url = `${location.origin}${location.pathname}${query ? `?${query}` : ''}`;
   try { await navigator.clipboard.writeText(url); showToast(state.saved ? 'Search link copied. Bookmarks stay private to this browser.' : 'Search link copied'); }

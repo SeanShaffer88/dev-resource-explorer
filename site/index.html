@@ -17,6 +17,7 @@
     <a class="brand" href="./" aria-label="dev / resources. — Dev Resource Explorer home"><img src="./favicon.svg" width="36" height="36" alt=""><span>dev<span class="brand-light"> / </span>resources<span class="brand-dot">.</span></span></a>
     <nav aria-label="Main navigation">
       <a href="#results" class="nav-current">Explore</a>
+      <button id="changes-button" class="text-button">Recent changes</button>
       <button id="about-button" class="text-button">About the catalog</button>
       <a class="github-link" href="https://github.com/SeanShaffer88/dev-resource-explorer" target="_blank" rel="noopener noreferrer">View on GitHub <span aria-hidden="true">↗</span></a>
     </nav>
@@ -48,6 +49,9 @@
         <div class="sidebar-heading"><h2>YOUR LIBRARY</h2><span aria-hidden="true">↘</span></div>
         <button class="library-button active" id="all-resources" aria-pressed="true"><span><span aria-hidden="true">▦</span> All resources</span><span id="all-count">—</span></button>
         <button class="library-button" id="saved-resources" aria-pressed="false"><span><span aria-hidden="true">☆</span> Saved resources</span><span id="saved-count">0</span></button>
+        <button class="library-button" id="export-saved"><span><span aria-hidden="true">↓</span> Export saved</span></button>
+        <button class="library-button" id="import-saved"><span><span aria-hidden="true">↑</span> Import saved</span></button>
+        <input id="import-file" type="file" accept="application/json,.json" class="sr-only" aria-label="Choose a saved resources file to import">
         <div class="category-header"><h2>CATEGORIES</h2><span id="category-count"></span></div>
         <label class="sr-only" for="category-search">Find a category</label><input id="category-search" class="category-search" type="search" placeholder="Find a category…">
         <div id="categories" class="category-list"></div>
@@ -62,6 +66,7 @@
         <div class="result-meta"><p id="result-count" role="status" aria-live="polite">Loading the collection…</p><button id="clear-filters" class="text-button" hidden>Clear filters <span aria-hidden="true">×</span></button></div>
         <div id="active-filters" class="active-filters" role="group" aria-label="Active filters"></div>
         <p id="storage-notice" class="notice" hidden>Browser storage is unavailable. Saved resources will last for this visit only.</p>
+        <p id="resource-notice" class="notice" role="alert" hidden></p>
         <div id="resource-grid" class="resource-grid" aria-busy="true"></div>
         <div id="empty-state" class="empty-state" hidden><span aria-hidden="true">⌕</span><h3 id="empty-title">No resources found</h3><p id="empty-description">Try a broader search or remove a filter.</p><button id="empty-reset" class="primary-button">Reset filters</button></div>
         <div id="load-error" class="empty-state" hidden><h3>The catalog couldn’t load.</h3><p>Reload the page, or open a saved copy of the catalog.</p><a href="https://raw.githubusercontent.com/SeanShaffer88/dev-resource-explorer/b1707bf50eb1c908be9acfb4c3be5e33e4f677e8/site/data/resources.json">Open the backup catalog (JSON)</a></div>
@@ -72,7 +77,9 @@
   </main>
   <footer class="site-footer"><a class="footer-brand" href="./">dev / resources.</a><p>Built for curiosity. Shared for everyone.</p><button id="footer-about" class="text-button">About &amp; data sources</button></footer>
   <dialog id="detail-dialog" aria-labelledby="detail-title"><div class="dialog-top"><span class="eyebrow">RESOURCE NOTES</span><button class="close-dialog" aria-label="Close resource details">×</button></div><div id="detail-content"></div></dialog>
-  <dialog id="about-dialog" aria-labelledby="about-title"><div class="dialog-top"><span class="eyebrow">ABOUT THE COLLECTION</span><button class="close-dialog" aria-label="Close about dialog">×</button></div><h2 id="about-title">A useful place to start.</h2><p>This is a fixed snapshot of Sean Shaffer’s development resource catalog. The original source is unavailable. The explorer does not check it for updates.</p><p>Resources with the same URL appear as one card. Their original catalog entries, categories, research dates, and caveats remain available in the details.</p><h3>Understand the evidence</h3><p>A catalog snapshot date says when this copy was imported. A research date belongs to the original entry. Neither guarantees current maintenance, security, licensing, or platform support. Platform and language topics are inferred from catalog text, not validated compatibility claims.</p><h3>Your saved resources stay here</h3><p>Bookmarks are saved in this browser. There are no accounts, tracking scripts, or external fonts. Shared search links include filters, but never your bookmarks. GitHub provides hosting and applies its own service policies.</p><div id="about-provenance"></div><p><a href="./data/resources.json" download="resources.json">Download the bundled catalog (JSON)</a></p></dialog>
+  <dialog id="about-dialog" aria-labelledby="about-title"><div class="dialog-top"><span class="eyebrow">ABOUT THE COLLECTION</span><button class="close-dialog" aria-label="Close about dialog">×</button></div><h2 id="about-title">A useful place to start.</h2><p>This is a fixed snapshot of Sean Shaffer’s development resource catalog. The original source is unavailable. The explorer does not check it for updates.</p><p>Resources with the same URL appear as one card. Their original catalog entries, categories, research dates, and caveats remain available in the details.</p><h3>Understand the evidence</h3><p>A catalog snapshot date says when this copy was imported. A research date belongs to the original entry. Neither guarantees current maintenance, security, licensing, or platform support. Platform and language topics are inferred from catalog text, not validated compatibility claims.</p><h3>Your saved resources stay here</h3><p>Bookmarks are saved in this browser. There are no accounts, tracking scripts, or external fonts. Shared search links include filters, but never your bookmarks. GitHub provides hosting and applies its own service policies.</p><div id="about-provenance"></div><h3>Catalog sync status</h3><div id="sync-status"><p>Sync status loads with the catalog.</p></div><p><a href="./data/resources.json" download="resources.json">Download the bundled catalog (JSON)</a></p></dialog>
+  <dialog id="changes-dialog" aria-labelledby="changes-title"><div class="dialog-top"><span class="eyebrow">RECENT CHANGES</span><button class="close-dialog" aria-label="Close recent changes">×</button></div><h2 id="changes-title">What changed in the catalog.</h2><div id="changes-content"><p>Change history loads with the catalog.</p></div></dialog>
+  <dialog id="import-dialog" aria-labelledby="import-title"><div class="dialog-top"><span class="eyebrow">IMPORT SAVED RESOURCES</span><button class="close-dialog" aria-label="Close import">×</button></div><h2 id="import-title">Review this import.</h2><div id="import-content"></div><div class="detail-actions"><button id="import-confirm" class="primary-button">Import saved resources</button><button id="import-cancel" class="secondary-button">Cancel</button></div></dialog>
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 </body>
 </html>
